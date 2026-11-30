@@ -43,10 +43,50 @@ const TEXT = {
     title: "Our family",
     parents: "Parents",
     momsTasks: "Mom's tasks",
+    dadsTasks: "Dad's tasks",
+    kids: "Kids",
     shopping: "Groceries",
     names: { lina: "Lina", ben: "Ben", mom: "Mom", dad: "Dad" },
     binLabel: "Bins tomorrow!",
+    outLabel: "You're out",
+    privateTag: "#private",
+    familyList: "Family",
+    typedIn: "typed into any app",
     lists: {
+      family: [
+        ["Tidy your room @Lina +20", 0],
+        ["Homework @Lina", 1],
+        ["Feed the cat @Ben +5", null],
+        ["Set the table @Ben", 0],
+        ["Walk the dog @Lina @Ben +10", 2],
+      ],
+      dad_ctx: [
+        ["Clean the windows", 3],
+        ["Do the shopping", null],
+        ["Water the garden", null],
+        ["Take out the bins", null],
+        ["Fix the bike", -2],
+      ],
+      mom_p: [
+        ["Cook dinner", 0],
+        ["Birthday present for Lina #private", 2],
+        ["Do the laundry", 1],
+      ],
+      rota: [
+        ["Do the dishes", "round"],
+        ["Walk the dog", "round"],
+        ["Set the table", "round"],
+        ["Feed the cat", "round"],
+        ["Do the laundry", "round"],
+        ["Water the plants", "round"],
+      ],
+      ben_trip: [["Homework", 3]],
+      groceries: [
+        ["Milk @Lina", null],
+        ["Bread", null],
+        ["Apples", null],
+        ["Coffee", null],
+      ],
       lina: [
         ["Tidy your room", 0],
         ["Homework", 1],
@@ -118,10 +158,50 @@ const TEXT = {
     title: "Unsere Familie",
     parents: "Eltern",
     momsTasks: "Mamas Aufgaben",
+    dadsTasks: "Papas Aufgaben",
+    kids: "Kinder",
     shopping: "Einkauf",
     names: { lina: "Lina", ben: "Ben", mom: "Mama", dad: "Papa" },
     binLabel: "Morgen Abfuhr!",
+    outLabel: "Du bist unterwegs",
+    privateTag: "#privat",
+    familyList: "Familie",
+    typedIn: "so in irgendeine App getippt",
     lists: {
+      family: [
+        ["Zimmer aufräumen @Lina +20", 0],
+        ["Hausaufgaben @Lina", 1],
+        ["Katze füttern @Ben +5", null],
+        ["Tisch decken @Ben", 0],
+        ["Gassi gehen @Lina @Ben +10", 2],
+      ],
+      dad_ctx: [
+        ["Fenster putzen", 3],
+        ["Einkaufen", null],
+        ["Garten gießen", null],
+        ["Müll rausbringen", null],
+        ["Fahrrad reparieren", -2],
+      ],
+      mom_p: [
+        ["Abendessen kochen", 0],
+        ["Geburtstagsgeschenk für Lina #privat", 2],
+        ["Wäsche waschen", 1],
+      ],
+      rota: [
+        ["Geschirr spülen", "round"],
+        ["Gassi gehen", "round"],
+        ["Tisch decken", "round"],
+        ["Katze füttern", "round"],
+        ["Wäsche aufhängen", "round"],
+        ["Blumen gießen", "round"],
+      ],
+      ben_trip: [["Hausaufgaben", 3]],
+      groceries: [
+        ["Milch @Lina", null],
+        ["Brot", null],
+        ["Äpfel", null],
+        ["Kaffee", null],
+      ],
       lina: [
         ["Zimmer aufräumen", 0],
         ["Hausaufgaben", 1],
@@ -350,7 +430,119 @@ const SCENES = {
       persons: persons(t, ["lina", "ben", "mom", "dad"]),
     }),
   },
+  tags: {
+    width: 900,
+    before: true, // the shared list as typed, left of the card
+    config: (t) => ({
+      title: t.kids,
+      title_tags: true,
+      points_backend: true,
+      allow_add: false,
+      persons: [who(t, "lina", "todo.family"), who(t, "ben", "todo.family")],
+    }),
+  },
+  private: {
+    width: 760,
+    config: (t) => ({
+      title: t.title,
+      private_patterns: [t.privateTag],
+      points_backend: true,
+      allow_add: false,
+      persons: [who(t, "lina", "todo.lina"), who(t, "mom", "todo.mom_p")],
+    }),
+  },
+  rotation: {
+    width: 960,
+    // Ben is on a school trip; last week Lina did one of Mom's chores
+    states: { "input_boolean.ben_away": "on" },
+    ledger: {
+      lina: {
+        covers: [
+          {
+            key: "todo.rota|rota-x|2026-01-04",
+            helper: "person.lina",
+            absent: "person.mom",
+            chore: "",
+            settled_by: null,
+          },
+        ],
+      },
+    },
+    config: (t) => ({
+      title: t.title,
+      points_backend: true,
+      catch_up: true,
+      rotation: true,
+      rotation_lists: "todo.rota",
+      allow_add: false,
+      persons: [
+        who(t, "lina", []),
+        { ...who(t, "ben", "todo.ben_trip"), away_entity: "input_boolean.ben_away" },
+        who(t, "mom", []),
+      ],
+    }),
+  },
+  context: {
+    width: 460,
+    // Dad is out, it rains, the bins go out tomorrow
+    states: { "person.dad": "not_home", "weather.home": "rainy" },
+    config: (t) => ({
+      title: t.dadsTasks,
+      points_backend: true,
+      allow_add: false,
+      context_rules: [
+        binRule(t),
+        {
+          match: "shopping|einkauf",
+          entity: "person.dad",
+          state: "not_home",
+          effect: "highlight",
+          label: t.outLabel,
+        },
+        { match: "garden|garten", entity: "weather.home", state: "rainy", effect: "hide" },
+      ],
+      persons: [who(t, "dad", "todo.dad_ctx")],
+    }),
+  },
+  shopping: {
+    width: 760,
+    config: (t) => ({
+      title: t.title,
+      title_tags: true,
+      shopping_lists: "todo.groceries",
+      points_backend: true,
+      allow_add: false,
+      persons: [who(t, "lina", "todo.lina"), who(t, "dad", ["todo.dad", "todo.groceries"])],
+    }),
+  },
+  phone: {
+    width: 360,
+    height: 1600,
+    phone: true, // in a simple phone frame
+    config: (t) => ({
+      title: t.title,
+      points_backend: true,
+      show_streak: true,
+      context_rules: [binRule(t)],
+      ...rotation(t),
+      persons: persons(t, ["lina", "ben"]),
+    }),
+  },
 };
+
+/** The "tags" scene: the shared list as it was typed, tags in colour. */
+function beforePanel(t) {
+  const rows = t.lists.family
+    .map(([summary]) => {
+      const text = summary.replace(/(^|\s)([@+][\p{L}\p{N}_-]+)/gu, "$1<b>$2</b>");
+      return `<div class="src-row"><span class="src-dot"></span><span>${text}</span></div>`;
+    })
+    .join("");
+  return (
+    `<div class="src"><div class="src-head">📝 ${t.familyList}</div>` +
+    `<div class="src-sub">${t.typedIn}</div>${rows}</div><div class="src-arrow">→</div>`
+  );
+}
 
 /** Today at "HH:MM" in Berlin, the time zone of the pictures. */
 function berlinToday(hhmm) {
@@ -365,7 +557,10 @@ function berlinToday(hhmm) {
 
 /* ---- page ---------------------------------------------------------- */
 
-const page = (width, dark) => `<!doctype html><html><head><meta charset="utf-8"><style>
+const page = (
+  { width, dark, before, phone },
+  t,
+) => `<!doctype html><html><head><meta charset="utf-8"><style>
   :root {
     --primary-background-color: ${dark ? "#111318" : "#f2f4f7"};
     --primary-text-color: ${dark ? "#e6e8eb" : "#1c1c1e"};
@@ -379,7 +574,26 @@ const page = (width, dark) => `<!doctype html><html><head><meta charset="utf-8">
   html, body { margin: 0; background: var(--primary-background-color); }
   body { font-family: Inter, Roboto, "Noto Sans", sans-serif; -webkit-font-smoothing: antialiased; }
   #shot { width: ${width}px; padding: 20px; box-sizing: content-box; }
-</style></head><body><div id="shot"></div></body></html>`;
+  #shot.before { display: flex; align-items: flex-start; gap: 14px; }
+  #card { flex: 1; min-width: 0; }
+  #shot.phone { border: 10px solid #1f2937; border-radius: 44px; padding: 30px 12px; }
+  .src {
+    width: 290px; flex: none; padding: 16px 18px; border-radius: 16px;
+    background: var(--card-background-color); color: var(--primary-text-color);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+  }
+  .src-head { font-size: 19px; font-weight: 700; }
+  .src-sub { margin: 2px 0 10px; font-size: 13px; color: var(--secondary-text-color); }
+  .src-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 0;
+    border-top: 1px solid var(--divider-color); font-size: 15px;
+  }
+  .src-row b { color: #0284c7; font-weight: 650; }
+  .src-dot { width: 16px; height: 16px; flex: none; border: 2px solid #9ca3af; border-radius: 50%; }
+  .src-arrow { align-self: center; font-size: 30px; color: var(--secondary-text-color); }
+</style></head><body><div id="shot" class="${before ? "before" : ""} ${phone ? "phone" : ""}">${
+  before ? beforePanel(t) : ""
+}<div id="card"></div></div></body></html>`;
 
 /** Runs in the page: fake Home Assistant + the card. */
 /** In the page: whoever has this chore this round offers it to the other one, for 10 points. */
@@ -411,7 +625,7 @@ async function offerFirstChore(title) {
   await new Promise((r) => setTimeout(r, 300));
 }
 
-function mount({ config, lang, lists, names, avatars, ledger, pending }) {
+function mount({ config, lang, lists, names, avatars, ledger, pending, extraStates, extraLedger }) {
   const pad = (n) => String(n).padStart(2, "0");
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const day = (offset) => {
@@ -478,8 +692,12 @@ function mount({ config, lang, lists, names, avatars, ledger, pending }) {
               },
             ]
           : [],
+        ...(extraLedger[key] ?? {}),
       },
     };
+  }
+  for (const [entity, state] of Object.entries(extraStates)) {
+    states[entity] = { entity_id: entity, attributes: {}, ...states[entity], state };
   }
   states["binary_sensor.bin_day_tomorrow"] = {
     entity_id: "binary_sensor.bin_day_tomorrow",
@@ -513,7 +731,7 @@ function mount({ config, lang, lists, names, avatars, ledger, pending }) {
   const el = document.createElement("family-task-card");
   el.setConfig({ type: "custom:family-task-card", ...config });
   el.hass = hass;
-  document.getElementById("shot").appendChild(el);
+  document.getElementById("card").appendChild(el);
 }
 
 /* ---- run ----------------------------------------------------------- */
@@ -529,14 +747,14 @@ for (const lang of ["en", "de"]) {
   for (const [name, scene] of Object.entries(SCENES)) {
     if (only.length && !only.includes(name)) continue;
     const ctx = await browser.newContext({
-      viewport: { width: scene.width + 40, height: scene.height ?? 900 },
+      viewport: { width: scene.width + (scene.phone ? 60 : 40), height: scene.height ?? 900 },
       deviceScaleFactor: 2,
       locale: lang === "de" ? "de-DE" : "en-GB",
       timezoneId: "Europe/Berlin",
     });
     const tab = await ctx.newPage();
     if (scene.at) await tab.clock.setFixedTime(berlinToday(scene.at));
-    await tab.setContent(page(scene.width, scene.dark));
+    await tab.setContent(page(scene, t));
     // Home Assistant's <ha-card> is a block; outside HA it would be inline.
     await tab.evaluate(() =>
       customElements.define(
@@ -556,10 +774,12 @@ for (const lang of ["en", "de"]) {
       config: scene.config(t),
       lang,
       lists: t.lists,
-      names: { "todo.shopping": t.shopping },
+      names: { "todo.shopping": t.shopping, "todo.groceries": t.shopping },
       avatars: AVATARS,
       ledger: LEDGER,
       pending: !!scene.pending,
+      extraStates: scene.states ?? {},
+      extraLedger: scene.ledger ?? {},
     });
     await tab.waitForTimeout(600);
     if (scene.offer) await tab.evaluate(offerFirstChore, t.lists.chores[0][0]);

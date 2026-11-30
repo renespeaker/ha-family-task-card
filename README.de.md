@@ -27,6 +27,14 @@ Quell-App ab. Kein separater Cloud-Account für Kinder nötig, alles läuft in H
 
 ## Funktionen
 
+<p align="center">
+  <a href="#kinder-modus"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/kid.png" alt="Kinder-Modus: große Kacheln für ein Kind" width="257"></a>
+  <a href="#kiosk-modus-wandtablet"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/kiosk.png" alt="Kiosk-Modus: der „Wer ist da?“-Bildschirm" width="339"></a>
+  <br>
+  <a href="#eisenhower-ansicht-für-eltern"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/eisenhower.png" alt="Eisenhower-Ansicht für die Eltern" width="295"></a>
+  <a href="#nachtbildschirm"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/night.png" alt="Nachtbildschirm mit großer Uhr" width="330"></a>
+</p>
+
 **Aufgaben**
 
 - **Eine Spalte pro Person** – mit Avatar, Farbe, Punkten und Level, gefüllt aus
@@ -110,6 +118,8 @@ Die Karte läuft überall, wo Home Assistant läuft – im Browser und **in der 
 Companion-App auf iPhone/iPad und Android**. Das Layout ist **responsiv**: auf
 dem Handy stapeln sich die Personen-Spalten, Bedien­elemente sind touch-groß, der
 Kinder-Modus ist fürs Wandtablet gemacht.
+
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/phone.png" alt="Die Karte auf dem Handy: die Personen-Spalten untereinander" width="260"></p>
 
 Weil die Karte auf `todo.*`-Entities aufsetzt, ist sie **provider- und plattform-
 übergreifend** – die jeweilige HA-Integration liefert die Liste, die Karte nutzt
@@ -327,6 +337,8 @@ wöchentlich (ab Montag) oder täglich. Einschalten im visuellen Editor unter
 **Auto-Rotation (reihum)**; die Einstellungen erscheinen, sobald der Schalter an
 ist.
 
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/rotation.png" alt="Auto-Rotation: Ben ist weg, also übernehmen Lina und Mama seine Ämtli (🤝 statt Ben); Mama gleicht ein Ämtli aus, das Lina für sie gemacht hat (↩️); die anderen Ämtli zeigen, wer als Nächstes dran ist (🔄)" width="760"></p>
+
 - **Eine gemeinsame Ämtli-Liste**, z. B. eine lokale To-do-Liste `todo.aemtli`
   mit „Müll rausbringen", „Spülmaschine ausräumen", „Tisch decken". Nimm eine
   eigene Liste nur dafür und trag sie nicht zusätzlich bei einer Person ein.
@@ -399,6 +411,8 @@ Artikel + ein **„In Bring! öffnen"**-Button. Antippen der Kachel erledigt den
 ganzen Einkauf – jeder offene Artikel wird abgehakt und **synchron zurück in die
 Quell-Liste** geschrieben. Für einen erledigten Einkauf gibt es `shopping_points`.
 
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/shopping.png" alt="Papas Spalte: der Einkauf als eine Kachel mit 3 Artikeln und einem Öffnen-Button; „Milch @Lina“ aus derselben Liste ist Linas eigene Aufgabe geworden" width="560"></p>
+
 ```yaml
 type: custom:family-task-card
 shopping_lists: todo.einkauf_bring
@@ -436,6 +450,8 @@ bekommen passende Aufgaben den `effect`:
 - `hide` – ausblenden (z. B. Gießen überspringen, wenn es regnet)
 - `highlight` – hervorheben (farbiger Rahmen)
 - `urgent` – als dringend markieren (⚠️, z. B. Müll am Abfuhr-Vorabend)
+
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/context.png" alt="Papa ist unterwegs, es regnet und morgen ist Abfuhr: Müll ist dringend, das Fahrrad überfällig, der Einkauf hervorgehoben, und Garten gießen ist ausgeblendet" width="400"></p>
 
 ```yaml
 type: custom:family-task-card
@@ -839,6 +855,8 @@ als Übersicht „was ansteht" dienen (`hide_undated: true`, `show_within: 0`).
 
 ### Kurzschrift im Titel (@Person, +Punkte)
 
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/tags.png" alt="Links eine gemeinsame Familien-Liste, so wie getippt: „Zimmer aufräumen @Lina +20“, „Katze füttern @Ben +5“, „Gassi gehen @Lina @Ben +10“ …; rechts die Karte: jede Aufgabe in der richtigen Spalte, ohne die Kürzel" width="760"></p>
+
 Mit `title_tags: true` kann der Titel einer Aufgabe sagen, wem sie gehört und
 was sie wert ist – in jeder App getippt oder dem Sprachassistenten gesagt
 („Hey Siri, füge ‚Zimmer aufräumen @Lina +20' zu Familie hinzu"):
@@ -869,6 +887,8 @@ Beschreibung eines der Muster enthält, nur als **🔒 Privat**: auf dem Board, 
 Kinder-Modus, im Kiosk und in der Eisenhower-Ansicht, auch in Feier-Aktionen
 und im Punktebuch. Abhaken geht weiter, `!` markiert sie weiter als wichtig, und
 `@Name` entscheidet weiter, wessen Aufgabe sie ist.
+
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/private.png" alt="Mamas Spalte auf dem Familien-Board: „Geburtstagsgeschenk für Lina #privat“ erscheint nur als 🔒 Privat, mit Fälligkeit" width="560"></p>
 
 ```yaml
 private_patterns:
