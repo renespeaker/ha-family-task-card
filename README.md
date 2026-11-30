@@ -26,6 +26,14 @@ account for kids, everything stays in HA.
 
 ## Features
 
+<p align="center">
+  <a href="#kid-mode"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/kid.png" alt="Kid mode: big tiles for one child" width="257"></a>
+  <a href="#kiosk-mode-wall-tablet"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/kiosk.png" alt="Kiosk mode: the “Who's there?” screen" width="339"></a>
+  <br>
+  <a href="#eisenhower-view-for-parents"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/eisenhower.png" alt="Eisenhower view for the parents" width="295"></a>
+  <a href="#night-screen"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/night.png" alt="Night screen with a big clock" width="330"></a>
+</p>
+
 **Tasks**
 
 - **A column per person** — avatar, colour, points and level, filled from
@@ -106,6 +114,8 @@ The card runs everywhere Home Assistant runs — in the browser and **in the HA
 Companion app on iPhone/iPad and Android**. The layout is **responsive**: on a
 phone the person columns stack, controls are touch-sized, and kid mode is built
 for a wall tablet.
+
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/phone.png" alt="The card on a phone: the person columns stack" width="260"></p>
 
 Because the card builds on `todo.*` entities, it is **provider- and
 platform-agnostic** — the respective HA integration supplies the list and the
@@ -318,6 +328,8 @@ on, chores from a shared list **take turns** between persons — weekly (from
 Monday) or daily. Switch it on in the visual editor under
 **Auto-rotation (take turns)**; the settings appear once the switch is on.
 
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/rotation.png" alt="Auto-rotation: Ben is away, so Lina and Mom do his chores (🤝 instead of Ben); Mom makes up for a chore Lina did for her (↩️); the other chores show who is next (🔄)" width="760"></p>
+
 - **One shared chore list**, e.g. a local to-do list `todo.chores` with "Take out
   the bins", "Empty the dishwasher", "Set the table". Use a list just for this and
   don't also add it to a person.
@@ -387,6 +399,8 @@ button. Tapping the tile completes the whole trip — every open item is checked
 off and written **back to the source list**. A finished trip is worth
 `shopping_points`.
 
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/shopping.png" alt="Dad's column: the shopping trip as one tile with 3 items and an Open button; “Milk @Lina” on the same list became Lina's own task" width="560"></p>
+
 ```yaml
 type: custom:family-task-card
 shopping_lists: todo.shopping_bring
@@ -425,6 +439,8 @@ matching tasks get the `effect`:
 - `highlight` — emphasize (colored border)
 - `urgent` — mark as urgent (⚠️, e.g. bins the evening before pickup)
 
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/context.png" alt="Dad is out, it is raining and the bins go out tomorrow: the bins are urgent, the bike is overdue, the shopping is highlighted, and watering the garden is hidden" width="400"></p>
+
 ```yaml
 type: custom:family-task-card
 persons:
@@ -441,7 +457,7 @@ context_rules:
     entity: binary_sensor.bin_pickup_tomorrow
     state: "on"
     effect: urgent
-    label: "Pickup tomorrow!"
+    label: "Bins tomorrow!"
   # highlight shopping when someone is away (presence)
   - match: "shopping|groceries"
     entity: person.dad
@@ -817,6 +833,8 @@ overview on another (`hide_undated: true`, `show_within: 0`).
 
 ### Shorthand in titles (@person, +points)
 
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/tags.png" alt="Left, one shared Family list as typed: “Tidy your room @Lina +20”, “Feed the cat @Ben +5”, “Walk the dog @Lina @Ben +10” …; right, the card: every task in the right column, without the tags" width="760"></p>
+
 With `title_tags: true` a task's title can say whose it is and what it is
 worth – typed into any app, or told to a voice assistant ("Hey Siri, add
 'Tidy room @Lina +20' to Family"):
@@ -845,6 +863,8 @@ one of the patterns shows only as **🔒 Private**: on the board, in kid mode, i
 the kiosk and in the Eisenhower view, and also in celebrate actions and the
 points ledger. It can still be checked off, `!` still marks it important and
 `@Name` still decides whose it is.
+
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/private.png" alt="Mom's column on the family board: “Birthday present for Lina #private” shows only as 🔒 Private, with its due date" width="560"></p>
 
 ```yaml
 private_patterns:
