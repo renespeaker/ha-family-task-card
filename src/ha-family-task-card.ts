@@ -7,6 +7,7 @@ import { assignChores, roundBounds, roundFix, roundIndex, type RotationPeriod } 
 import { runActions, type CelebrateAction, type Vars } from "./celebrate";
 import { listRefs, listsOf, type ListFilter, type ListRef } from "./lists";
 import { nameKeys, parseTags, tagFor, type PersonNames, type TitleTags } from "./tags";
+import { emojiFor } from "./emoji";
 
 /**
  * Family Task Card — a gamified family task / chore card for Home Assistant.
@@ -62,25 +63,6 @@ const SWAP_POINTS = [0, 5, 10, 20];
 
 /** No shorthand while title_tags is off (never written to). */
 const NO_TAGS: ReadonlyMap<string, TitleTags> = new Map();
-
-/* Lightweight auto-emoji for common chores (matches the board's playful feel). */
-const EMOJI_RULES: Array<[RegExp, string]> = [
-  [/müll|abfall|tonne|papier|restmüll|gelber sack/i, "🗑️"],
-  [/wäsche|waschen|laundry/i, "🧺"],
-  [/spül|geschirr|dishes|abwasch/i, "🍽️"],
-  [/staub|wisch|putz|clean|saug|fegen|kehren/i, "🧹"],
-  [/einkauf|shopping|bring|supermarkt|lebensmittel/i, "🛒"],
-  [/hund|gassi|dog/i, "🐕"],
-  [/katze|cat/i, "🐈"],
-  [/gieß|blumen|pflanze|garten|rasen|plant|water/i, "🪴"],
-  [/hausaufgabe|homework|lernen|üben/i, "📚"],
-  [/zimmer|aufräum|tidy|room/i, "🧸"],
-  [/bad|dusche|wc|toilette|bathroom/i, "🛁"],
-  [/koch|cook|essen|dinner|abendessen/i, "🍳"],
-  [/tisch|decken|table/i, "🍴"],
-  [/bett|bed/i, "🛏️"],
-  [/auto|car|tanken/i, "🚗"],
-];
 
 interface PersonConfig {
   name?: string;
@@ -339,9 +321,25 @@ function dueGroup(item: TodoItem): DueGroup {
   return d <= 0 ? "today" : d <= SOON_DAYS ? "soon" : "later";
 }
 
-function emojiFor(summary: string): string {
-  for (const [re, emoji] of EMOJI_RULES) if (re.test(summary)) return emoji;
-  return "📝";
+/**
+ * A time of day as the Home Assistant profile wants it: "12" or "24" hours,
+ * else the way the HA language ("language") or this device ("system") writes
+ * it. A 12-hour time has no leading zero ("9:42 PM"), a 24-hour one does
+ * ("06:30").
+ */
+function timeFormat(lang: string | undefined, format: string | undefined): Intl.DateTimeFormat {
+  let h12 = format === "12";
+  if (format !== "12" && format !== "24") {
+    const o = new Intl.DateTimeFormat(format === "system" ? undefined : lang, {
+      hour: "numeric",
+    }).resolvedOptions();
+    h12 = o.hour12 ?? (o.hourCycle === "h11" || o.hourCycle === "h12");
+  }
+  return new Intl.DateTimeFormat(lang, {
+    hour: h12 ? "numeric" : "2-digit",
+    minute: "2-digit",
+    hourCycle: h12 ? "h12" : "h23",
+  });
 }
 
 interface Due {
@@ -586,7 +584,7 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
   private _renderNight() {
     const now = new Date();
     const lang = this.hass?.locale?.language || undefined;
-    const time = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(now);
+    const time = timeFormat(lang, this.hass?.locale?.time_format).format(now);
     const date = new Intl.DateTimeFormat(lang, {
       weekday: "long",
       day: "numeric",
@@ -2917,9 +2915,7 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
             month: "short",
           }).format(due.day);
     if (!due.at) return day;
-    const time = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(
-      due.at,
-    );
+    const time = timeFormat(lang, this.hass?.locale?.time_format).format(due.at);
     return `${day}, ${time}`;
   }
 

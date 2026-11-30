@@ -27,6 +27,8 @@ interface MountOpts {
   /** todo.* entity -> items, plus the features that list supports. */
   lists?: Record<string, { items: unknown[]; features?: number }>;
   lang?: string;
+  /** Time format from the HA profile: "12", "24", "language" or "system". */
+  timeFormat?: string;
   now?: string;
   /** Extra entity states, e.g. the points sensors of the Family Task Card Integration. */
   states?: Record<string, unknown>;
@@ -69,7 +71,10 @@ async function mount(config: Partial<FamilyTaskConfig>, opts: MountOpts = {}) {
   };
   el.setConfig({ type: "custom:family-task-card", persons: [], ...config });
   el.hass = {
-    locale: { language: opts.lang ?? "de" },
+    locale: {
+      language: opts.lang ?? "de",
+      ...(opts.timeFormat ? { time_format: opts.timeFormat } : {}),
+    },
     states,
     services: opts.services ?? {},
     callWS: async (msg: Record<string, unknown>) => {
@@ -460,6 +465,21 @@ describe("due dates", () => {
     const later = await mount(anna, one("2026-09-21T18:00:00+02:00"));
     expect(later.all(".tile.urgent")).toHaveLength(0);
     expect(later.texts(".tile-due")).toEqual(["heute, 18:00"]);
+  });
+
+  it("writes the time with 12 or 24 hours, as the HA profile says", async () => {
+    const due = async (lang: string, timeFormat?: string) => {
+      const { texts } = await mount(anna, {
+        ...one("2026-09-21T18:05:00+02:00"),
+        lang,
+        timeFormat,
+      });
+      return texts(".tile-due").map((s) => s.replace(/\s/g, " "));
+    };
+    expect(await due("en")).toEqual(["today, 6:05 PM"]); // English: 12 hours
+    expect(await due("en", "24")).toEqual(["today, 18:05"]);
+    expect(await due("de", "12")).toEqual(["heute, 6:05 PM"]);
+    expect(await due("de", "language")).toEqual(["heute, 18:05"]);
   });
 
   it("counts due-soon in calendar days", async () => {
@@ -2692,6 +2712,22 @@ describe("night screen (night_start / night_end)", () => {
     const day = await mount(night, { ...lists, now: "2026-09-21T10:00:00" });
     expect(day.el.hasAttribute("night")).toBe(false);
     expect(day.text()).toContain("Zähne putzen");
+  });
+
+  it("shows the clock with 12 or 24 hours, as the HA profile says", async () => {
+    const clock = async (now: string, lang: string, timeFormat?: string) => {
+      const { root } = await mount(night, { ...lists, now, lang, timeFormat });
+      return (root.querySelector(".night-time")?.textContent ?? "").replace(/\s/g, " ");
+    };
+    const late = "2026-09-21T21:42:00";
+    const early = "2026-09-22T05:07:00";
+    expect(await clock(late, "de")).toBe("21:42");
+    expect(await clock(early, "de")).toBe("05:07"); // 24 hours: with a leading zero
+    expect(await clock(late, "en")).toBe("9:42 PM"); // 12 hours: without
+    expect(await clock(early, "en")).toBe("5:07 AM");
+    expect(await clock(late, "en", "24")).toBe("21:42");
+    expect(await clock(late, "de", "12")).toBe("9:42 PM");
+    expect(await clock(late, "en", "language")).toBe("9:42 PM");
   });
 
   it("wakes on a tap without checking anything off, and sleeps again", async () => {
