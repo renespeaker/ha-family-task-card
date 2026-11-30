@@ -4,7 +4,7 @@
 
 ![Family Task Card – a board per person with tasks, points, levels, streaks, a shopping trip and the weekly leaderboard](https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/board.png)
 
-> **Status: usable (v0.22.0).** Everything under [Features](#features) is in.
+> **Status: usable (v0.22.1).** Everything under [Features](#features) is in.
 > The card reads `todo.*` lists live, writes back on check-off and adapts to
 > every integration — what's next is in [ROADMAP.md](ROADMAP.md).
 
@@ -896,6 +896,7 @@ src/
 ├── localize.ts             texts in English and German
 ├── rotation.ts             auto-rotation: whose turn it is, from the calendar
 ├── tags.ts                 shorthand in titles (@person, +points)
+├── emoji.ts                the emoji on a tile, from words in the title
 ├── celebrate.ts            celebrate actions (steps from HA's action editor)
 ├── lists.ts                a person's lists and their settings
 ├── *.test.ts               tests (Vitest) against a mocked Home Assistant
