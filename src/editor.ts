@@ -23,6 +23,7 @@ const PALETTE = PERSON_PALETTE;
 /** Settings form (flat data). Sort/theme options are localized in `_schema()`. */
 const SORT_VALUES = ["manual", "due", "alpha"] as const;
 const THEME_VALUES = ["auto", "dark", "light"] as const;
+const STYLE_VALUES = ["classic", "clean"] as const;
 const ROTATION_PERIODS = ["week", "day"] as const;
 const LEADERBOARD_PERIODS = ["all", "week", "month"] as const;
 const FAIRNESS_PERIODS = ["week", "month", "all"] as const;
@@ -153,6 +154,8 @@ const LABELS: Record<string, Bi> = {
     en: "Hand over chores (for points if you like)",
   },
   catch_up: { de: "Nachholen nach Abwesenheit", en: "Make up for it after being away" },
+  style: { de: "Design", en: "Design" },
+  ha_theme: { de: "Theme für diese Karte", en: "Theme for this card" },
   scale: { de: "Kartengröße", en: "Card size" },
   font_scale: { de: "Schriftgröße", en: "Font size" },
   avatar_scale: { de: "Avatar-/Bildgröße", en: "Avatar / picture size" },
@@ -322,6 +325,14 @@ const HELPERS: Record<string, Bi> = {
   catch_up: {
     de: "Wer für jemanden eingesprungen ist, bekommt es zurück: Ist die Person wieder da, übernimmt sie in einer späteren Runde ein Ämtli des Helfers („↩️ Ausgleich für Lina“). Braucht das Punktekonto (Family Task Card Integration ab v0.5.0) und ein „Abwesend“-Feld bei den Personen.",
     en: "Whoever covered for someone gets it back: once that person is back, they do one of the helper's chores in a later round (“↩️ making up for Lina”). Needs the points ledger (Family Task Card Integration v0.5.0 or newer) and an “Away” field on the persons.",
+  },
+  style: {
+    de: "Klar: ruhige Listen mit großem Titel, runden Haken und ohne Emojis; folgt hell und dunkel und bringt eigene Farben mit.",
+    en: "Clean: calm lists with a large title, round check circles and no emoji; follows light and dark and brings its own colours.",
+  },
+  ha_theme: {
+    de: "Ein installiertes Home-Assistant-Theme nur für diese Karte. Leer: wie das Dashboard.",
+    en: "An installed Home Assistant theme for this card only. Empty: like the dashboard.",
   },
   scale: {
     de: "Gesamte Karte vergrößern/verkleinern (Zoom über alles: Layout, Schrift, Bilder). 100 % = Standard.",
@@ -599,6 +610,8 @@ export class FamilyTaskCardEditor extends LitElement implements LovelaceCardEdit
         { name: "bring_deeplink", selector: TEXT },
       ]),
       this._section("look", "mdi:palette-outline", [
+        { name: "style", selector: this._select(STYLE_VALUES, (v) => `style_${v}`) },
+        { name: "ha_theme", selector: { theme: {} } },
         { name: "scale", selector: pct(50, 200) },
         { name: "font_scale", selector: pct(70, 200) },
         { name: "avatar_scale", selector: pct(50, 250) },
@@ -690,6 +703,8 @@ export class FamilyTaskCardEditor extends LitElement implements LovelaceCardEdit
     if (!isNum(next.show_within)) delete next.show_within;
     if (!next.sort || next.sort === "manual") delete next.sort;
     if (!next.theme || next.theme === "auto") delete next.theme;
+    if (!next.style || next.style === "classic") delete next.style;
+    if (!next.ha_theme?.trim()) delete next.ha_theme;
     if (!next.active_person_entity) delete next.active_person_entity;
     if (!next.kiosk) delete next.kiosk;
     if (!isNum(next.auto_return)) delete next.auto_return; // 0 = never

@@ -317,6 +317,30 @@ const rotation = (t) => ({
   rotation_persons: [t.names.lina, t.names.ben],
 });
 
+/** The clean design: three persons, points, a streak and this week's ranking. */
+const cleanFamily = (t) => ({
+  title: t.title,
+  style: "clean",
+  goal: 1000,
+  points_backend: true,
+  show_streak: true,
+  show_leaderboard: true,
+  leaderboard_period: "week",
+  context_rules: [binRule(t)],
+  ...rotation(t),
+  persons: persons(t, ["lina", "ben", "mom"]),
+});
+
+/** An installed Home Assistant theme, as hass.themes holds it (ha_theme). */
+const MIDNIGHT = {
+  "primary-color": "#60a5fa",
+  "primary-text-color": "#e5e7eb",
+  "secondary-text-color": "#9aa4b2",
+  "card-background-color": "#121a2b",
+  "ha-card-background": "#121a2b",
+  "divider-color": "rgba(255,255,255,0.10)",
+};
+
 const SCENES = {
   board: {
     width: 1000,
@@ -515,6 +539,29 @@ const SCENES = {
       persons: [who(t, "lina", "todo.lina"), who(t, "dad", ["todo.dad", "todo.groceries"])],
     }),
   },
+  clean: {
+    width: 900,
+    config: (t) => cleanFamily(t),
+  },
+  "clean-dark": {
+    width: 900,
+    dark: true,
+    config: (t) => ({ ...cleanFamily(t), theme: "dark" }),
+  },
+  "ha-theme": {
+    width: 760,
+    themes: { darkMode: false, themes: { Midnight: MIDNIGHT } },
+    config: (t) => ({
+      title: t.title,
+      ha_theme: "Midnight",
+      points_backend: true,
+      show_streak: true,
+      allow_add: false,
+      context_rules: [binRule(t)],
+      ...rotation(t),
+      persons: persons(t, ["lina", "ben"]),
+    }),
+  },
   phone: {
     width: 360,
     height: 1600,
@@ -625,7 +672,18 @@ async function offerFirstChore(title) {
   await new Promise((r) => setTimeout(r, 300));
 }
 
-function mount({ config, lang, lists, names, avatars, ledger, pending, extraStates, extraLedger }) {
+function mount({
+  config,
+  lang,
+  lists,
+  names,
+  avatars,
+  ledger,
+  pending,
+  extraStates,
+  extraLedger,
+  themes,
+}) {
   const pad = (n) => String(n).padStart(2, "0");
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const day = (offset) => {
@@ -727,6 +785,7 @@ function mount({ config, lang, lists, names, avatars, ledger, pending, extraStat
     },
     callWS: async (msg) => ({ items: items[msg.entity_id] ?? [] }),
     callService: async () => {},
+    ...(themes ? { themes } : {}),
   };
   const el = document.createElement("family-task-card");
   el.setConfig({ type: "custom:family-task-card", ...config });
@@ -780,6 +839,7 @@ for (const lang of ["en", "de"]) {
       pending: !!scene.pending,
       extraStates: scene.states ?? {},
       extraLedger: scene.ledger ?? {},
+      themes: scene.themes,
     });
     await tab.waitForTimeout(600);
     if (scene.offer) await tab.evaluate(offerFirstChore, t.lists.chores[0][0]);

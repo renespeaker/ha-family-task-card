@@ -144,6 +144,11 @@ The goal: a usable, coherent card with the core loop.
 - [x] **Bilingual (EN/DE)** — the language follows the HA interface (`localize.ts`).
 - [x] **Theme-aware plus a dark-mode switch** — follows the HA theme; `theme:
       auto|dark|light` forces a colour scheme inside the card (for a wall tablet, say).
+- [x] **A theme per card** — `ha_theme`: any installed Home Assistant theme for
+      just this card, in its light or dark mode.
+- [x] **Clean design** — `style: clean`: calm grouped lists under a large title,
+      round check circles, rows of at least 44 px, the system font and no emoji;
+      a segmented control shows one person or everyone; light and dark.
 - [ ] A read-aloud / symbol mode for children who cannot read yet; chore packs by age.
 - [x] **Due tasks in the Family Board Card** — since board v0.27 that card can show
       due tasks from the same `todo.*` lists as chips. Both cards stay independent:

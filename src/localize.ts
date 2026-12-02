@@ -14,6 +14,9 @@ type Entry = { de: string; en: string };
 const STRINGS: Record<string, Entry> = {
   subtitle: { de: "Familien-Aufgaben", en: "Family tasks" },
   open: { de: "offen", en: "open" },
+  all: { de: "Alle", en: "All" },
+  show_whom: { de: "Wen zeigen", en: "Show whom" },
+  points: { de: "Punkte", en: "points" },
   all_done_board: { de: "Alles erledigt 🎉", en: "All done 🎉" },
   all_done_kid: { de: "Alles geschafft!", en: "All done!" },
   shopping: { de: "Einkauf", en: "Shopping" },
@@ -79,6 +82,8 @@ const STRINGS: Record<string, Entry> = {
   theme_auto: { de: "Automatisch (HA-Theme)", en: "Automatic (HA theme)" },
   theme_dark: { de: "Dunkel", en: "Dark" },
   theme_light: { de: "Hell", en: "Light" },
+  style_classic: { de: "Klassisch", en: "Classic" },
+  style_clean: { de: "Klar", en: "Clean" },
   who_is_it: { de: "Wer ist dran?", en: "Who's there?" },
   add_reward: { de: "+ Belohnung hinzufügen", en: "+ Add reward" },
   add_rule: { de: "+ Regel hinzufügen", en: "+ Add rule" },

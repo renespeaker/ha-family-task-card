@@ -64,6 +64,31 @@ const SWAP_POINTS = [0, 5, 10, 20];
 /** No shorthand while title_tags is off (never written to). */
 const NO_TAGS: ReadonlyMap<string, TitleTags> = new Map();
 
+/** Drawn icons for the clean design, which shows no emoji. */
+const STAR_ICON = html`<svg class="ico star" viewBox="0 0 24 24" aria-hidden="true">
+  <path
+    d="M12 2.8l2.75 5.6 6.15.9-4.45 4.33 1.05 6.12L12 16.87l-5.5 2.9 1.05-6.13L3.1 9.3l6.15-.9L12 2.8z"
+  ></path>
+</svg>`;
+const BOLT_ICON = html`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M13.5 2 4 14h7l-1.5 8L19 10h-7l1.5-8z"></path>
+</svg>`;
+
+const CYCLE_ICON = html`<svg class="ico line" viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M20 12a8 8 0 0 1-14.3 4.9"></path>
+  <path d="M4 12a8 8 0 0 1 14.3-4.9"></path>
+  <path d="M18.5 3v4.5H14"></path>
+  <path d="M5.5 21v-4.5H10"></path>
+</svg>`;
+
+/** A text without the emoji it starts or ends with ("🔄 next week: Ben"). */
+function noEmoji(s: string): string {
+  return s.replace(
+    /^\p{Extended_Pictographic}\uFE0F?\s*|\s*\p{Extended_Pictographic}\uFE0F?$/gu,
+    "",
+  );
+}
+
 interface PersonConfig {
   name?: string;
   person?: string; // person.* entity -> avatar (entity_picture) + friendly name
@@ -117,6 +142,8 @@ export interface FamilyTaskConfig extends LovelaceCardConfig {
   private_patterns?: string[]; // text in title or description that shows a task only as "Private"
   title_tags?: boolean; // "@Lina" in a title makes it Lina's task, "+20" sets its points. default off
   theme?: "auto" | "dark" | "light"; // force the card's color scheme. default auto (HA theme)
+  ha_theme?: string; // an installed Home Assistant theme, for this card only. default: the dashboard's
+  style?: "classic" | "clean"; // the card's design: classic (default) or clean – calm grouped lists
   active_person_entity?: string; // entity whose state names the person to focus (NFC/presence)
   night_start?: string; // "21:00": from here a calm, dark night screen with a clock
   night_end?: string; // "06:30": back to the tasks
@@ -692,9 +719,29 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
     return t(this.hass, key);
   }
 
+  /** A text without the emoji it starts or ends with, in the clean design. */
+  private _tc(key: string): string {
+    const s = this._t(key);
+    return this._clean() ? noEmoji(s) : s;
+  }
+
   private _themeClass(): string {
     const th = this._config?.theme;
-    return th === "dark" ? "theme-dark" : th === "light" ? "theme-light" : "";
+    const scheme = th === "dark" ? "theme-dark" : th === "light" ? "theme-light" : "";
+    if (!this._clean()) return scheme;
+    return `${scheme} clean${this._cleanDark() ? " clean-dark" : ""}`.trim();
+  }
+
+  /** style: clean – the calm design with grouped lists. */
+  private _clean(): boolean {
+    return this._config?.style === "clean";
+  }
+
+  /** Clean is dark when the card is set to dark, else when Home Assistant is. */
+  private _cleanDark(): boolean {
+    const th = this._config?.theme;
+    if (th === "dark" || th === "light") return th === "dark";
+    return !!this._themes()?.darkMode;
   }
 
   /** Can this todo list's items be checked off? (UPDATE_TODO_ITEM capability.) */
@@ -1155,7 +1202,7 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
           }}
           @keydown=${stop}
         >
-          🔁
+          ${this._clean() && !kid ? CYCLE_ICON : "🔁"}
         </button>`;
   }
 
@@ -1891,13 +1938,21 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
       return { p, idx, view };
     });
     const showDone = cfg.show_completed;
-    const visible = cfg.hide_empty
+    const clean = this._clean();
+    let visible = cfg.hide_empty
       ? columns.filter((c) => c.view.openCount > 0 || (showDone && c.view.tasksDone.length > 0))
       : columns;
+    // Clean: the person picked in the segmented control, or everyone.
+    const pick = clean && this._segmentsShown(columns.length) ? this._cleanPick : null;
+    if (pick !== null && columns.some((c) => c.idx === pick)) {
+      visible = columns.filter((c) => c.idx === pick);
+    }
 
     // The editor suggests "Family tasks" as title – don't say it twice.
     const title = (cfg.title || CARD_NAME).trim();
-    const sub = this._t("subtitle");
+    const sub = clean
+      ? this._cleanSubtitle(visible.reduce((n, c) => n + c.view.openCount, 0))
+      : this._t("subtitle");
     return html`
       <ha-card class=${this._themeClass()}>
         <div class="head">
@@ -1908,11 +1963,59 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
           </div>
           ${this._goalBar(familyEarned)}
         </div>
+        ${clean ? this._segments(columns) : nothing}
 
         <div class="board">${visible.map((c) => this._column(c.p, c.idx, c.view))}</div>
         ${this._leaderboard(columns)} ${this._fairness(columns)}
       </ha-card>
     `;
+  }
+
+  /* ---- style: clean ------------------------------------------------- */
+
+  /** The person shown alone in the clean design, or null for everyone. */
+  @state() private _cleanPick: number | null = null;
+
+  /** A segmented control shows 2 to 5 persons, plus "All". */
+  private _segmentsShown(persons: number): boolean {
+    return persons >= 2 && persons <= 5;
+  }
+
+  /** Clean: "All · Lina · Ben · Mom" to show one person or everyone. */
+  private _segments(columns: { p: PersonConfig; idx: number }[]) {
+    if (!this._segmentsShown(columns.length)) return nothing;
+    const items = [
+      { label: this._t("all"), idx: null as number | null },
+      ...columns.map((c) => ({ label: this._personName(c.p, c.idx), idx: c.idx as number | null })),
+    ];
+    return html`
+      <div class="seg" role="group" aria-label=${this._t("show_whom")}>
+        ${items.map((it) => {
+          const on = this._cleanPick === it.idx;
+          return html`<button
+            type="button"
+            class="seg-btn ${on ? "on" : ""}"
+            aria-pressed=${on ? "true" : "false"}
+            @click=${() => {
+              this._cleanPick = it.idx;
+            }}
+          >
+            ${it.label}
+          </button>`;
+        })}
+      </div>
+    `;
+  }
+
+  /** Clean header: today's date and how many tasks are open. */
+  private _cleanSubtitle(open: number): string {
+    const lang = this.hass?.locale?.language || "de";
+    const day = new Intl.DateTimeFormat(lang, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).format(new Date());
+    return `${day} · ${open} ${this._t("open")}`;
   }
 
   /* ---- Eisenhower view (parents) ------------------------------------ */
@@ -1975,7 +2078,7 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
               return html`
                 <div class="quad ${q}">
                   <div class="quad-head">
-                    <span>${this._t(`quad_${q}`)}</span
+                    <span>${this._tc(`quad_${q}`)}</span
                     ><span class="grp-count">${list.length}</span>
                   </div>
                   <div class="quad-hint">${this._t(`quad_${q}_hint`)}</div>
@@ -2013,7 +2116,9 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
 
   private _leaderboard(columns: { p: PersonConfig; idx: number; view: PersonView }[]) {
     if (!this._config?.show_leaderboard || columns.length < 2) return nothing;
-    const medals = ["🥇", "🥈", "🥉"];
+    const clean = this._clean();
+    // Clean: plain ranks and "70 points" instead of medals and stars.
+    const medals = clean ? [] : ["🥇", "🥈", "🥉"];
     // This week / month needs the points ledger; without it, rank all-time.
     const period = this._backendOn() ? (this._config?.leaderboard_period ?? "all") : "all";
     const score = (v: PersonView): number =>
@@ -2026,7 +2131,7 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
     return html`
       <div class="leaderboard">
         <div class="lb-title">
-          ${this._t("leaderboard")}${
+          ${this._tc("leaderboard")}${
             period === "all"
               ? nothing
               : html` · ${this._t(period === "week" ? "lb_week" : "lb_month")}`
@@ -2038,7 +2143,9 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
               <span class="lb-rank">${medals[i] ?? `${i + 1}.`}</span>
               <span class="lb-dot" style="background:${personColor(r.p, r.idx)}"></span>
               <span class="lb-name">${this._personName(r.p, r.idx)}</span>
-              <span class="lb-pts">⭐ ${score(r.view)}</span>
+              <span class="lb-pts"
+                >${clean ? `${score(r.view)} ${this._t("points")}` : `⭐ ${score(r.view)}`}</span
+              >
             </div>
           `,
         )}
@@ -2078,7 +2185,7 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
     return html`
       <div class="fairness">
         <div class="lb-title">
-          ${this._t("fairness")}${
+          ${this._tc("fairness")}${
             period === "all"
               ? nothing
               : html` · ${this._t(period === "week" ? "lb_week" : "lb_month")}`
@@ -2137,7 +2244,7 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
     return html`<span
       class="lvl streak ${big ? "kid-lvl" : ""}"
       title=${this._t("streak_title").replace("{n}", String(n))}
-      >⚡ ${n}</span
+      >${this._clean() ? BOLT_ICON : "⚡"} ${n}</span
     >`;
   }
 
@@ -2506,6 +2613,52 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
     this.style.setProperty("--ftc-av", String(av));
     // zoom scales the whole card uniformly; clear it at 100 % so nothing lingers.
     this.style.setProperty("zoom", sc === 1 ? "" : String(sc));
+    this._applyHaTheme();
+  }
+
+  /* ---- ha_theme: an installed HA theme, for this card only ---------- */
+
+  /** The variables the chosen theme set on this card, to take back on a change. */
+  private _themeVars: string[] = [];
+  private _themeKey?: { name: string; theme: unknown; dark: boolean };
+
+  /**
+   * Apply the theme named by ha_theme to this card, the way Home Assistant
+   * applies a theme to a view: its variables, and those of its light or dark
+   * mode (`modes`), as CSS custom properties on the card. They reach into the
+   * card, so every look that follows the HA theme follows this one.
+   */
+  private _applyHaTheme(): void {
+    const name = this._config?.ha_theme?.trim() ?? "";
+    const themes = this._themes();
+    const theme = name ? themes?.themes?.[name] : undefined;
+    const dark = !!themes?.darkMode;
+    const k = this._themeKey;
+    if (k && k.name === name && k.theme === theme && k.dark === dark) return;
+    this._themeKey = { name, theme, dark };
+    for (const v of this._themeVars) this.style.removeProperty(v);
+    this._themeVars = [];
+    if (!theme || typeof theme !== "object") return;
+    const { modes, ...base } = theme as Record<string, unknown>;
+    const mode = (modes as Record<string, Record<string, unknown>> | undefined)?.[
+      dark ? "dark" : "light"
+    ];
+    for (const [key, val] of Object.entries({ ...base, ...(mode ?? {}) })) {
+      if (typeof val !== "string" && typeof val !== "number") continue;
+      const prop = `--${key}`;
+      this.style.setProperty(prop, String(val));
+      this._themeVars.push(prop);
+    }
+  }
+
+  /** Home Assistant's themes: the installed ones, and whether dark mode is on. */
+  private _themes():
+    { themes?: Record<string, Record<string, unknown>>; darkMode?: boolean } | undefined {
+    return (
+      this.hass as unknown as {
+        themes?: { themes?: Record<string, Record<string, unknown>>; darkMode?: boolean };
+      }
+    )?.themes;
   }
 
   /** Index of the person named by active_person_entity (name / entity / label), or -1. */
@@ -2539,14 +2692,16 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
 
   private _goalBar(earned: number) {
     const goal = this._config?.goal;
+    // Clean: a drawn star instead of the emoji.
+    const star = this._clean() ? STAR_ICON : "⭐";
     if (!goal || goal <= 0) {
-      return html`<div class="fam-pts">⭐ ${earned}</div>`;
+      return html`<div class="fam-pts">${star} ${earned}</div>`;
     }
     const pct = Math.max(0, Math.min(100, Math.round((earned / goal) * 100)));
     return html`
       <div class="goal">
         <div class="goal-top">
-          <span>⭐ ${earned}</span><span class="goal-target">${this._t("goal")} ${goal}</span>
+          <span>${star} ${earned}</span><span class="goal-target">${this._t("goal")} ${goal}</span>
         </div>
         <div class="bar"><div class="fill" style="width:${pct}%"></div></div>
       </div>
@@ -2587,14 +2742,23 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
                   ? html`<span
                       class="lvl"
                       title="${this._t("level")} ${lvl.level} · ${lvl.pct}% ${this._t("to_next")}"
-                      >${lvl.emoji} L${lvl.level}</span
+                      >${
+                        this._clean()
+                          ? `${this._t("level")} ${lvl.level}`
+                          : `${lvl.emoji} L${lvl.level}`
+                      }</span
                     >`
                   : nothing
               }
               ${this._streakChip(view)}${this._awayChip(idx)}
             </div>
             <div class="pstatus">
-              ${view.openCount} ${this._t("open")} · ${view.hasWallet ? "💰" : "⭐"} ${points}
+              ${view.openCount} ${this._t("open")} ·
+              ${
+                this._clean()
+                  ? `${points} ${this._t("points")}`
+                  : `${view.hasWallet ? "💰" : "⭐"} ${points}`
+              }
             </div>
           </div>
           ${
@@ -2615,7 +2779,7 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
 
         <div class="tiles">
           ${this._incomingRows(idx)}
-          ${isEmpty ? html`<div class="empty">${this._t("all_done_board")}</div>` : nothing}
+          ${isEmpty ? html`<div class="empty">${this._tc("all_done_board")}</div>` : nothing}
           ${view.shopOpen.map((s) => this._shoppingTile(s, color))}
           ${
             this._config!.group_by_due
@@ -2679,7 +2843,7 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
               : nothing
           }
         >
-          <span>${this._t(`grp_${g}`)}</span>
+          <span>${this._tc(`grp_${g}`)}</span>
           <span class="grp-count">${items.length}${collapsible ? (open ? " ▾" : " ▸") : ""}</span>
         </div>
         ${open ? items.map((o) => this._tile(o, color, false, o.flag, o.label)) : nothing}
@@ -2884,7 +3048,9 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
               : label
                 ? html`<div class="tile-flag">${label}</div>`
                 : rotHint
-                  ? html`<div class="tile-due">${rotHint}</div>`
+                  ? this._clean()
+                    ? html`<div class="tile-due rot">${noEmoji(rotHint)}</div>`
+                    : html`<div class="tile-due">${rotHint}</div>`
                   : item.due
                     ? html`<div class="tile-due">${this._formatDue(item.due)}</div>`
                     : nothing
@@ -3996,6 +4162,500 @@ export class FamilyTaskCard extends LitElement implements LovelaceCard {
       }
       .kid-name {
         font-size: 1.45em;
+      }
+    }
+
+    /* Drawn icons (the clean design shows no emoji). */
+    .ico {
+      width: 1.1em;
+      height: 1.1em;
+      flex: none;
+      vertical-align: -0.2em;
+      fill: currentColor;
+    }
+    .ico.star {
+      fill: var(--clean-star, #ff9500);
+    }
+    .ico.line {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* ---- style: clean – calm grouped lists after Apple's Human Interface
+       Guidelines: the system font, 17 px text with a large title, rows of at
+       least 44 px, round check circles and system colours with text contrast
+       of 4.5:1. It follows light and dark mode and brings its own colours. */
+    ha-card.clean {
+      --clean-page: #f2f2f7;
+      --clean-cell: #ffffff;
+      --clean-label: #000000;
+      --clean-sec: #6c6c70;
+      --clean-sep: #d1d1d6;
+      --clean-ring: #8e8e93;
+      --clean-accent: #1e6ef4;
+      --clean-red: #e9152d;
+      --clean-orange: #b04a00;
+      --clean-star: #ff8d28;
+      --clean-fill: rgba(118, 118, 128, 0.12);
+      --clean-seg-on: #ffffff;
+      --clean-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%231e6ef4'/%3E%3Cpath d='M12 7v10M7 12h10' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+      --clean-cycle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 0 1-14.3 4.9'/%3E%3Cpath d='M4 12a8 8 0 0 1 14.3-4.9'/%3E%3Cpath d='M18.5 3v4.5H14'/%3E%3Cpath d='M5.5 21v-4.5H10'/%3E%3C/svg%3E");
+      --clean-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5 2.5 20h19L12 3.5z'/%3E%3Cpath d='M12 10v4.5'/%3E%3Cpath d='M12 17.5h.01'/%3E%3C/svg%3E");
+      --card-background-color: var(--clean-page);
+      --ha-card-background: var(--clean-page);
+      --secondary-background-color: var(--clean-cell);
+      --primary-text-color: var(--clean-label);
+      --secondary-text-color: var(--clean-sec);
+      --divider-color: var(--clean-sep);
+      --primary-color: var(--clean-accent);
+      --error-color: var(--clean-red);
+      --warning-color: var(--clean-orange);
+      color-scheme: light;
+      padding: 20px;
+      font-family:
+        -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    ha-card.clean.clean-dark {
+      --clean-page: #000000;
+      --clean-cell: #1c1c1e;
+      --clean-label: #ffffff;
+      --clean-sec: #aeaeb2;
+      --clean-sep: #3a3a3c;
+      --clean-accent: #5cb8ff;
+      --clean-red: #ff6165;
+      --clean-orange: #ffa056;
+      --clean-star: #ff9230;
+      --clean-fill: rgba(118, 118, 128, 0.24);
+      --clean-seg-on: #636366;
+      --clean-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%235cb8ff'/%3E%3Cpath d='M12 7v10M7 12h10' stroke='%231c1c1e' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+      color-scheme: dark;
+    }
+    /* 17 px body text, scaled by font_scale; kid mode and the kiosk keep their sizes */
+    ha-card.clean:not(.kid):not(.kiosk-idle) {
+      font-size: calc(17px * var(--ftc-fs, 1));
+    }
+    ha-card.clean .head {
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 10px 24px;
+    }
+    ha-card.clean .badge {
+      display: none;
+    }
+    ha-card.clean .head-text {
+      min-width: 12em;
+    }
+    ha-card.clean .title {
+      font-size: 2em;
+      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: 0.012em;
+    }
+    ha-card.clean .sub {
+      font-size: 0.882em;
+      margin-top: 2px;
+    }
+    ha-card.clean .goal {
+      width: 12em;
+    }
+    ha-card.clean .goal-top,
+    ha-card.clean .fam-pts {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.882em;
+      font-weight: 600;
+    }
+    ha-card.clean .goal-top {
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    ha-card.clean .goal-top > span:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    ha-card.clean .bar {
+      height: 6px;
+      border-radius: 3px;
+      background: var(--clean-fill);
+    }
+    ha-card.clean .fill {
+      border-radius: 3px;
+    }
+    /* segmented control: All · Lina · Ben … */
+    ha-card.clean .seg {
+      display: flex;
+      gap: 2px;
+      margin-top: 18px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--clean-fill);
+    }
+    ha-card.clean .seg-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 36px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--clean-label);
+      font: inherit;
+      font-size: 0.882em;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    ha-card.clean .seg-btn.on {
+      background: var(--clean-seg-on);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+    ha-card.clean .seg-btn:focus-visible {
+      outline: 2px solid var(--clean-accent);
+      outline-offset: 1px;
+    }
+    ha-card.clean .board {
+      margin-top: 20px;
+      gap: 24px 20px;
+      grid-template-columns: repeat(auto-fit, minmax(13em, 1fr));
+      align-items: start;
+    }
+    ha-card.clean .col,
+    ha-card.clean .col.active {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    ha-card.clean .col.active .avatar {
+      outline: 3px solid var(--pc);
+      outline-offset: 2px;
+    }
+    ha-card.clean .col-head {
+      gap: 12px;
+      margin: 0 4px 10px;
+    }
+    ha-card.clean .avatar.initials {
+      background: color-mix(in srgb, var(--pc) 22%, var(--clean-cell)) !important;
+      color: color-mix(in srgb, var(--pc) 50%, var(--clean-label));
+    }
+    ha-card.clean .pname {
+      flex-wrap: wrap;
+      gap: 4px 6px;
+      font-size: 1.176em;
+      font-weight: 600;
+    }
+    ha-card.clean .pname-txt {
+      white-space: normal;
+    }
+    ha-card.clean .lvl {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 8px;
+      font-size: 0.6em;
+      font-weight: 600;
+      color: color-mix(in srgb, var(--pc) 50%, var(--clean-label));
+      background: color-mix(in srgb, var(--pc) 18%, transparent);
+    }
+    ha-card.clean .lvl.streak {
+      color: var(--clean-orange);
+      background: color-mix(in srgb, var(--clean-star) 18%, transparent);
+    }
+    ha-card.clean .lvl.away {
+      color: var(--clean-sec);
+      background: var(--clean-fill);
+    }
+    ha-card.clean .pstatus {
+      font-size: 0.765em;
+      margin-top: 1px;
+    }
+    /* a person's tasks: one grouped list with inset separators */
+    ha-card.clean .tiles {
+      gap: 0;
+      background: var(--clean-cell);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    ha-card.clean .tile {
+      position: relative;
+      gap: 12px;
+      min-height: 44px;
+      box-sizing: border-box;
+      padding: 9px 16px 9px 14px;
+      border-radius: 0;
+      border-left: 0;
+      background: none;
+      box-shadow: none;
+      transition: background-color 0.15s ease;
+    }
+    ha-card.clean .tile:hover {
+      transform: none;
+      background: var(--clean-fill);
+    }
+    ha-card.clean .tile:focus-visible {
+      outline: 2px solid var(--clean-accent);
+      outline-offset: -2px;
+    }
+    ha-card.clean .tile::after {
+      content: "";
+      position: absolute;
+      left: 50px;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: var(--clean-sep);
+    }
+    ha-card.clean .tile:last-child::after {
+      display: none;
+    }
+    ha-card.clean .tile-emoji {
+      display: none;
+    }
+    ha-card.clean .tile-text {
+      flex: 1 1 auto;
+    }
+    ha-card.clean .tile-title {
+      font-size: 1em;
+      font-weight: 400;
+      line-height: 1.3;
+    }
+    ha-card.clean .tile-due {
+      font-size: 0.882em;
+      margin-top: 1px;
+    }
+    /* rotation hints: a drawn cycle instead of 🔄 / 🤝 / ↩️ / 🔁 */
+    ha-card.clean .tile-due.rot {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    ha-card.clean .tile-due.rot::before {
+      content: "";
+      flex: none;
+      width: 1em;
+      height: 1em;
+      background: currentColor;
+      -webkit-mask: var(--clean-cycle) center / contain no-repeat;
+      mask: var(--clean-cycle) center / contain no-repeat;
+    }
+    ha-card.clean .tile-flag {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 1px;
+      font-size: 0.882em;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    ha-card.clean .tile-flag::before {
+      content: "";
+      flex: none;
+      width: 1em;
+      height: 1em;
+      background: currentColor;
+      -webkit-mask: var(--clean-warn) center / contain no-repeat;
+      mask: var(--clean-warn) center / contain no-repeat;
+    }
+    ha-card.clean .tile.urgent {
+      background: none;
+    }
+    ha-card.clean .tile.urgent .tile-flag {
+      color: var(--clean-red);
+    }
+    ha-card.clean .tile.highlight .tile-flag {
+      color: var(--clean-orange);
+    }
+    ha-card.clean .tile.highlight .tile-flag::before {
+      width: 0.5em;
+      height: 0.5em;
+      border-radius: 50%;
+      -webkit-mask: none;
+      mask: none;
+    }
+    ha-card.clean .check {
+      width: 24px;
+      height: 24px;
+      box-sizing: border-box;
+      border-radius: 50%;
+      border: 2px solid var(--clean-ring);
+      font-size: 13px;
+      color: #fff;
+    }
+    ha-card.clean .tile.urgent .check {
+      border-color: var(--clean-red);
+    }
+    ha-card.clean .tile.readonly .check {
+      border-style: dashed;
+    }
+    ha-card.clean .tile.done {
+      opacity: 1;
+    }
+    ha-card.clean .tile.done .tile-title {
+      text-decoration: none;
+      color: var(--clean-sec);
+    }
+    ha-card.clean .tile.done .check {
+      border-color: transparent;
+      background: color-mix(in srgb, var(--pc) 70%, #000);
+    }
+    ha-card.clean .swap-btn:not(.kid) {
+      width: 36px;
+      height: 36px;
+      color: var(--clean-accent);
+      background: color-mix(in srgb, var(--clean-accent) 12%, transparent);
+    }
+    ha-card.clean .offer-in {
+      border: 0;
+      border-radius: 0;
+      padding: 10px 16px;
+      background: color-mix(in srgb, var(--pc) 12%, var(--clean-cell));
+    }
+    ha-card.clean .bring-open {
+      min-height: 32px;
+      padding: 4px 14px;
+      font-size: 0.882em;
+      font-weight: 700;
+      color: var(--clean-accent);
+      background: color-mix(in srgb, var(--clean-accent) 14%, transparent);
+    }
+    ha-card.clean .empty {
+      padding: 12px 16px;
+      font-size: 0.882em;
+    }
+    ha-card.clean .grp-head {
+      margin: 0;
+      padding: 10px 16px 4px;
+      font-size: 0.765em;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    ha-card.clean .grp-head.collapsible {
+      padding: 10px 16px;
+      border-radius: 0;
+      background: none;
+    }
+    /* "+ New task" as the last row */
+    ha-card.clean .add-row {
+      margin-top: 8px;
+    }
+    ha-card.clean .add-input {
+      min-height: 44px;
+      padding: 10px 16px 10px 48px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--clean-cell) var(--clean-plus) 14px center / 22px 22px no-repeat;
+      color: var(--clean-label);
+      font-size: 1em;
+    }
+    ha-card.clean .add-input::placeholder {
+      color: var(--clean-accent);
+      opacity: 1;
+    }
+    ha-card.clean .add-input:focus {
+      outline: 2px solid var(--clean-accent);
+      outline-offset: -2px;
+    }
+    /* leaderboard and fair share as grouped lists under a section title */
+    ha-card.clean .leaderboard,
+    ha-card.clean .fairness,
+    ha-card.clean .leaderboard + .fairness {
+      margin-top: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+    ha-card.clean .lb-title {
+      margin: 0 4px 10px;
+      font-size: 1.176em;
+      font-weight: 600;
+    }
+    ha-card.clean .lb-row {
+      position: relative;
+      gap: 12px;
+      min-height: 48px;
+      box-sizing: border-box;
+      padding: 0 16px;
+      background: var(--clean-cell);
+    }
+    ha-card.clean .lb-title + .lb-row {
+      border-radius: 12px 12px 0 0;
+    }
+    ha-card.clean .lb-row:last-child {
+      border-radius: 0 0 12px 12px;
+    }
+    ha-card.clean .lb-row::after {
+      content: "";
+      position: absolute;
+      left: 16px;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: var(--clean-sep);
+    }
+    ha-card.clean .lb-row:last-child::after {
+      display: none;
+    }
+    ha-card.clean .lb-rank {
+      width: 1.2em;
+      text-align: left;
+      color: var(--clean-sec);
+      font-weight: 600;
+    }
+    ha-card.clean .lb-name {
+      font-weight: 400;
+    }
+    ha-card.clean .lb-pts {
+      font-size: 0.882em;
+      font-weight: 400;
+      color: var(--clean-sec);
+    }
+    ha-card.clean .fair-bar {
+      height: 10px;
+      border-radius: 5px;
+    }
+    ha-card.clean .fair-legend,
+    ha-card.clean .fair-none {
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--clean-cell);
+    }
+    /* Eisenhower: each quadrant a grouped list */
+    ha-card.clean .quad {
+      gap: 0;
+      padding: 12px 0 4px;
+      border-radius: 12px;
+      background: var(--clean-cell);
+    }
+    ha-card.clean .quad-head,
+    ha-card.clean .quad-hint,
+    ha-card.clean .quad-empty {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    ha-card.clean .quad-hint {
+      margin: 2px 0 6px;
+    }
+    @media (max-width: 480px) {
+      ha-card.clean {
+        padding: 16px;
+      }
+      ha-card.clean .goal {
+        flex: 1 1 100%;
+        width: auto;
       }
     }
   `;

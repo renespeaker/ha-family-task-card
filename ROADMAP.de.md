@@ -150,6 +150,11 @@ Ziel: eine benutzbare, abgestimmte Karte mit dem Kern-Loop.
 - [x] **Zweisprachig (DE/EN)** – Sprache aus der HA-Oberfläche (`localize.ts`).
 - [x] **Theme-aware + Dark-Mode-Schalter** – folgt dem HA-Theme; `theme:
       auto|dark|light` erzwingt ein Farbschema karten-intern (z. B. Wandtablet).
+- [x] **Theme pro Karte** – `ha_theme`: ein beliebiges installiertes
+      Home-Assistant-Theme nur für diese Karte, in seinem hellen oder dunklen Modus.
+- [x] **Design „Klar“** – `style: clean`: ruhige, gruppierte Listen unter einem
+      großen Titel, runde Haken, Zeilen von mindestens 44 px, Systemschrift und
+      keine Emojis; ein Segment-Schalter zeigt eine Person oder alle; hell und dunkel.
 - [ ] Vorlese-/Symbolmodus für Nicht-Leser; Ämtli-Pakete nach Alter.
 - [x] **Fällige Aufgaben in der Family Board Card** – seit Board v0.27 zeigt jene
       Karte fällige Aufgaben aus denselben `todo.*`-Listen als Chips. Beide Karten

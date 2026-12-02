@@ -4,7 +4,7 @@
 
 ![Family Task Card – a board per person with tasks, points, levels, streaks, a shopping trip and the weekly leaderboard](https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/board.png)
 
-> **Status: usable (v0.22.1).** Everything under [Features](#features) is in.
+> **Status: usable (v0.23.0).** Everything under [Features](#features) is in.
 > The card reads `todo.*` lists live, writes back on check-off and adapts to
 > every integration — what's next is in [ROADMAP.md](ROADMAP.md).
 
@@ -90,6 +90,9 @@ account for kids, everything stays in HA.
   too.
 - **[Theme-aware](#dark-mode--color-scheme)** with a dark-mode switch, and
   [sliders](#appearance-size-text-pictures) for size, text and pictures.
+- **[Clean design](#theme-per-card--the-clean-design)** — calm grouped lists
+  with a large title, light and dark; or any installed theme for just this
+  card.
 - **English and German**, following the Home Assistant language.
 
 What's next (location reminders, photo proof, more languages …) is in
@@ -256,6 +259,8 @@ persons:
 | `show_fairness` | bool | fair-share bar: each person's share of the points (see below). |
 | `fairness_period` | text | fair-share bar for `week` (default), `month` or `all`; week/month need `points_backend`. |
 | `theme` | text | color scheme: `auto` (HA theme, default) / `dark` / `light`. |
+| `ha_theme` | text | an installed Home Assistant theme, for this card only (see below). |
+| `style` | text | the card's design: `classic` (default) or `clean` (see below). |
 | `active_person_entity` | entity | card follows the active person (NFC/presence); empty = manual. |
 | `kiosk` | bool | wall-tablet mode: idle "Who's there?" picker + auto-return. |
 | `auto_return` | number | seconds of inactivity before returning to the picker (default 30, 0 = never). |
@@ -678,6 +683,40 @@ persons:
 
 The switch overrides the color variables **only inside this card** — the accent
 (person palette, `--primary-color`) is kept.
+
+### Theme per card & the clean design
+
+**A theme for this card.** A Home Assistant theme usually applies to a whole
+dashboard. With `ha_theme` one card gets its own: pick any installed theme
+under *Appearance → Theme for this card*. A theme with a light and a dark mode
+follows Home Assistant's.
+
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/ha-theme.png" alt="The card with a dark theme of its own on a light dashboard" width="560"></p>
+
+**The clean design.** `style: clean` (*Appearance → Design → Clean*) gives the
+card a calm look:
+
+- each person's tasks as one grouped list with round check circles, rows at
+  least 44 px tall and 17 px text under a large title;
+- today's date and the open tasks under the title;
+- a segmented control to show one person or everyone (2 to 5 persons);
+- points, levels and ranks in words, and small drawn symbols instead of emoji;
+- the device's system font, and colours with a text contrast of at least 4.5:1;
+- light or dark like Home Assistant; `theme: dark` or `light` still forces one.
+
+It brings its own colours, so a theme doesn't change them. Kid mode and the
+kiosk keep their playful look and take over the font and the colours.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/clean.png" alt="The clean design: a large title, a segmented control and each person's tasks as a grouped list" width="410">
+  <img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/en/clean-dark.png" alt="The clean design in dark mode" width="410">
+</p>
+
+```yaml
+type: custom:family-task-card
+style: clean          # classic (default) | clean
+# ha_theme: Midnight  # or: an installed theme, for this card only
+```
 
 ### Person switch via NFC / presence
 
