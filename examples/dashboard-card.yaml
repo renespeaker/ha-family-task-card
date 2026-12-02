@@ -76,6 +76,8 @@ persons:
 
 # --- Optional: color scheme (theme-aware by default) ---
 # theme: dark                     # auto (default, follows HA) | dark | light
+# ha_theme: Midnight              # an installed HA theme, for this card only
+# style: clean                    # classic (default) | clean: calm grouped lists
 
 # --- Optional: appearance (size / text / pictures), also in the visual editor ---
 # All in percent; 100 = default (no change). scale zooms the whole card;

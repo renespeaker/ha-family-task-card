@@ -4,7 +4,7 @@
 
 ![Family Task Card – ein Board pro Person mit Aufgaben, Punkten, Leveln, Serien, Einkauf und Wochen-Rangliste](https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/board.png)
 
-> **Status: nutzbar (v0.22.1).** Alles unter [Funktionen](#funktionen) ist da.
+> **Status: nutzbar (v0.23.0).** Alles unter [Funktionen](#funktionen) ist da.
 > Die Karte liest `todo.*`-Listen live, schreibt beim Abhaken zurück und passt
 > sich jeder Integration an – was als Nächstes kommt, steht in
 > [ROADMAP.de.md](ROADMAP.de.md).
@@ -94,6 +94,9 @@ Quell-App ab. Kein separater Cloud-Account für Kinder nötig, alles läuft in H
 - **[Theme-aware](#dark-mode--farbschema)** mit Dark-Mode-Schalter und
   [Reglern](#darstellung-anpassen-größe-schrift-bilder) für Größe, Schrift und
   Bilder.
+- **[Design „Klar“](#theme-pro-karte--design-klar)** – ruhige, gruppierte
+  Listen mit großem Titel, hell und dunkel; oder ein beliebiges installiertes
+  Theme nur für diese Karte.
 - **Deutsch und Englisch**, je nach Sprache von Home Assistant.
 
 Was als Nächstes kommt (Ortserinnerungen, Foto-Beweis, weitere Sprachen …),
@@ -262,6 +265,8 @@ persons:
 | `show_fairness`   | Bool               | Fairness-Anzeige: Anteil jeder Person an den Punkten (siehe unten). |
 | `fairness_period` | Text               | Fairness für `week` (Std.), `month` oder `all`; Woche/Monat braucht `points_backend`. |
 | `theme`           | Text               | Farbschema: `auto` (HA-Theme, Std.) / `dark` / `light`. |
+| `ha_theme`        | Text               | ein installiertes Home-Assistant-Theme, nur für diese Karte (siehe unten). |
+| `style`           | Text               | Design der Karte: `classic` (Standard) oder `clean` – „Klar“ (siehe unten). |
 | `active_person_entity` | Entität       | Karte folgt der aktiven Person (NFC/Anwesenheit); leer = manuell. |
 | `kiosk`           | Bool               | Wandtablet-Modus: „Wer ist dran?"-Ruhebildschirm + Auto-Rückkehr. |
 | `auto_return`     | Zahl               | Sek. Inaktivität bis zurück zum Auswahl-Bildschirm (Std. 30, 0 = nie). |
@@ -698,6 +703,42 @@ persons:
 
 Der Schalter überschreibt die Farbvariablen **nur innerhalb dieser Karte** –
 Akzentfarbe (Personen-Palette, `--primary-color`) bleibt erhalten.
+
+### Theme pro Karte & Design „Klar“
+
+**Ein Theme für diese Karte.** Ein Home-Assistant-Theme gilt meist für ein
+ganzes Dashboard. Mit `ha_theme` bekommt eine Karte ihr eigenes: unter
+*Darstellung → Theme für diese Karte* jedes installierte Theme wählen. Hat das
+Theme einen hellen und einen dunklen Modus, folgt es dem von Home Assistant.
+
+<p align="center"><img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/ha-theme.png" alt="Die Karte mit eigenem dunklem Theme auf einem hellen Dashboard" width="560"></p>
+
+**Das Design „Klar“.** `style: clean` (*Darstellung → Design → Klar*) gibt der
+Karte einen ruhigen Look:
+
+- die Aufgaben jeder Person als eine gruppierte Liste mit runden Haken, Zeilen
+  von mindestens 44 px und 17-px-Schrift unter einem großen Titel;
+- unter dem Titel das heutige Datum und die offenen Aufgaben;
+- ein Segment-Schalter, um eine Person oder alle zu zeigen (2 bis 5 Personen);
+- Punkte, Level und Plätze in Worten, kleine gezeichnete Symbole statt Emojis;
+- die Systemschrift des Geräts und Farben mit mindestens 4,5 : 1 Kontrast für
+  Text;
+- hell oder dunkel wie Home Assistant; `theme: dark` oder `light` erzwingt
+  weiterhin eins.
+
+„Klar“ bringt eigene Farben mit, ein Theme ändert sie also nicht. Kinder-Modus
+und Kiosk behalten ihren verspielten Look und übernehmen Schrift und Farben.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/clean.png" alt="Das Design „Klar“: großer Titel, Segment-Schalter und die Aufgaben jeder Person als gruppierte Liste" width="410">
+  <img src="https://raw.githubusercontent.com/renespeaker/ha-family-task-card/main/assets/screenshots/de/clean-dark.png" alt="Das Design „Klar“ im Dunkelmodus" width="410">
+</p>
+
+```yaml
+type: custom:family-task-card
+style: clean          # classic (Standard) | clean
+# ha_theme: Midnight  # oder: ein installiertes Theme, nur für diese Karte
+```
 
 ### Kiosk-Modus (Wandtablet)
 

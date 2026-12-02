@@ -34,6 +34,8 @@ interface MountOpts {
   states?: Record<string, unknown>;
   /** Services HA knows about (hass.services), e.g. { family_tasks: { award: {} } }. */
   services?: Record<string, Record<string, unknown>>;
+  /** hass.themes: the installed themes and whether dark mode is on. */
+  themes?: Record<string, unknown>;
 }
 
 interface ServiceCall {
@@ -77,6 +79,7 @@ async function mount(config: Partial<FamilyTaskConfig>, opts: MountOpts = {}) {
     },
     states,
     services: opts.services ?? {},
+    ...(opts.themes ? { themes: opts.themes } : {}),
     callWS: async (msg: Record<string, unknown>) => {
       if (msg.type === "todo/item/list") {
         return { items: lists[msg.entity_id as string]?.items ?? [] };
@@ -1449,6 +1452,23 @@ describe("visual editor covers everything", () => {
   const names = (schema: any[]): string[] =>
     schema.flatMap((s) => (Array.isArray(s.schema) ? names(s.schema) : [s.name]));
 
+  it("offers the design and a theme for this card, and keeps the YAML tidy", async () => {
+    const { call, out } = await editor({});
+    const look = (call("_schema") as any[]).find((s) => s.title === "Darstellung");
+    const field = (n: string) => look.schema.find((s: { name: string }) => s.name === n);
+    expect(field("style").selector.select.options.map((o: { label: string }) => o.label)).toEqual([
+      "Klassisch",
+      "Klar",
+    ]);
+    expect(field("ha_theme").selector).toEqual({ theme: {} });
+    call("_settingsChanged", value({ style: "clean", ha_theme: "Nachtblau" }));
+    expect(out.last!.style).toBe("clean");
+    expect(out.last!.ha_theme).toBe("Nachtblau");
+    call("_settingsChanged", value({ style: "classic", ha_theme: "" }));
+    expect(out.last!.style).toBeUndefined();
+    expect(out.last!.ha_theme).toBeUndefined();
+  });
+
   it("offers every option from the README in the menu", async () => {
     const { readFileSync } = await import("node:fs");
     const readme = readFileSync(`${process.cwd()}/README.md`, "utf8");
@@ -2774,5 +2794,181 @@ describe("night screen (night_start / night_end)", () => {
       { ...lists, now: "2026-09-21T23:15:00" },
     );
     expect(el.hasAttribute("night")).toBe(false);
+  });
+});
+
+describe("a theme for this card (ha_theme)", () => {
+  const persons = [{ name: "Lina", lists: "todo.lina" }];
+  const lists = { lists: { "todo.lina": { items: [task("l1", "Zähne putzen")] } } };
+  const themes = {
+    darkMode: false,
+    themes: {
+      Nachtblau: {
+        "primary-color": "#60a5fa",
+        "card-background-color": "#121a2b",
+        modes: { dark: { "primary-color": "#93c5fd" } },
+      },
+      Salbei: { "primary-color": "#4d7c0f" },
+    },
+  };
+  const css = (el: HTMLElement, v: string) => el.style.getPropertyValue(v);
+
+  it("sets the theme's variables on the card, and those of its dark mode", async () => {
+    const light = await mount({ persons, ha_theme: "Nachtblau" }, { ...lists, themes });
+    expect(css(light.el, "--primary-color")).toBe("#60a5fa");
+    expect(css(light.el, "--card-background-color")).toBe("#121a2b");
+    const dark = await mount(
+      { persons, ha_theme: "Nachtblau" },
+      { ...lists, themes: { ...themes, darkMode: true } },
+    );
+    expect(css(dark.el, "--primary-color")).toBe("#93c5fd");
+    expect(css(dark.el, "--card-background-color")).toBe("#121a2b");
+  });
+
+  it("follows Home Assistant into dark mode", async () => {
+    const { el, settle } = await mount({ persons, ha_theme: "Nachtblau" }, { ...lists, themes });
+    update(el, {}, { themes: { ...themes, darkMode: true } } as Partial<Hass>);
+    await settle();
+    expect(css(el, "--primary-color")).toBe("#93c5fd");
+  });
+
+  it("takes a theme back when another one, or none, is chosen", async () => {
+    const { el, settle } = await mount({ persons, ha_theme: "Nachtblau" }, { ...lists, themes });
+    el.setConfig({ type: "custom:family-task-card", persons, ha_theme: "Salbei" });
+    await settle();
+    expect(css(el, "--primary-color")).toBe("#4d7c0f");
+    expect(css(el, "--card-background-color")).toBe("");
+    el.setConfig({ type: "custom:family-task-card", persons });
+    await settle();
+    expect(css(el, "--primary-color")).toBe("");
+  });
+
+  it("leaves the card alone for a theme that isn't installed", async () => {
+    const { el } = await mount({ persons, ha_theme: "Gibt es nicht" }, { ...lists, themes });
+    expect(css(el, "--primary-color")).toBe("");
+    const none = await mount({ persons, ha_theme: "Nachtblau" }, lists); // no hass.themes
+    expect(css(none.el, "--primary-color")).toBe("");
+  });
+});
+
+describe("the clean design (style: clean)", () => {
+  const persons = [
+    { name: "Lina", lists: "todo.lina" },
+    { name: "Ben", lists: "todo.ben" },
+  ];
+  const lists = {
+    lists: {
+      "todo.lina": {
+        items: [
+          task("l1", "Zimmer aufräumen"),
+          task("l2", "Hausaufgaben"),
+          done("l3", "Bett machen"),
+        ],
+      },
+      "todo.ben": { items: [task("b1", "Müll rausbringen")] },
+    },
+  };
+  const clean = { persons, style: "clean" as const };
+  const cardClass = (root: ShadowRoot) => root.querySelector("ha-card")!.classList;
+
+  it("is light or dark like Home Assistant; a forced scheme wins", async () => {
+    const light = await mount(clean, { ...lists, themes: { darkMode: false } });
+    expect(cardClass(light.root).contains("clean")).toBe(true);
+    expect(cardClass(light.root).contains("clean-dark")).toBe(false);
+    const dark = await mount(clean, { ...lists, themes: { darkMode: true } });
+    expect(cardClass(dark.root).contains("clean-dark")).toBe(true);
+    const forced = await mount(
+      { ...clean, theme: "light" },
+      { ...lists, themes: { darkMode: true } },
+    );
+    expect(cardClass(forced.root).contains("clean-dark")).toBe(false);
+    const classic = await mount({ persons }, lists);
+    expect(cardClass(classic.root).contains("clean")).toBe(false);
+  });
+
+  it("shows one person or everyone with a segmented control", async () => {
+    const { root, all, texts, settle } = await mount(clean, lists);
+    expect(texts(".seg-btn")).toEqual(["Alle", "Lina", "Ben"]);
+    expect(all(".seg-btn")[0].getAttribute("aria-pressed")).toBe("true");
+    expect(all(".col")).toHaveLength(2);
+    (all(".seg-btn")[2] as HTMLElement).click();
+    await settle();
+    expect(texts(".pname-txt")).toEqual(["Ben"]);
+    expect(all(".seg-btn")[2].getAttribute("aria-pressed")).toBe("true");
+    expect(root.querySelector(".sub")?.textContent).toContain("· 1 offen");
+    (all(".seg-btn")[0] as HTMLElement).click();
+    await settle();
+    expect(all(".col")).toHaveLength(2);
+  });
+
+  it("has no segmented control for one person or more than five", async () => {
+    const one = await mount({ ...clean, persons: [persons[0]] }, lists);
+    expect(one.all(".seg")).toHaveLength(0);
+    const six = Array.from({ length: 6 }, (_, i) => ({ name: `P${i}`, lists: "todo.lina" }));
+    const many = await mount({ ...clean, persons: six }, lists);
+    expect(many.all(".seg")).toHaveLength(0);
+    expect(many.all(".col")).toHaveLength(6);
+  });
+
+  it("puts today's date and the open tasks under the title", async () => {
+    const { root } = await mount(clean, { ...lists, now: "2026-09-21T10:00:00" });
+    expect(root.querySelector(".sub")?.textContent).toBe("Montag, 21. September · 3 offen");
+  });
+
+  it("writes points, levels and ranks as words, without emoji", async () => {
+    const { root, texts } = await mount(
+      { ...clean, goal: 100, level_size: 5, show_leaderboard: true },
+      lists,
+    );
+    const emoji = /\p{Extended_Pictographic}/u;
+    expect(texts(".pstatus")).toEqual(["2 offen · 10 Punkte", "1 offen · 0 Punkte"]);
+    expect(texts(".lvl")[0]).toMatch(/^Level \d+$/);
+    expect(texts(".lb-rank")).toEqual(["1.", "2."]);
+    expect(texts(".lb-pts")).toEqual(["10 Punkte", "0 Punkte"]);
+    expect(texts(".lb-title")[0]).toBe("Rangliste");
+    expect(root.querySelector(".goal-top .ico.star")).not.toBeNull();
+    for (const sel of [".pstatus", ".lvl", ".lb-row", ".lb-title", ".goal-top"]) {
+      for (const s of texts(sel)) expect(s).not.toMatch(emoji);
+    }
+  });
+
+  it("draws the rotation hint instead of an emoji", async () => {
+    const { texts } = await mount(
+      {
+        persons: [
+          { name: "Lina", lists: [] },
+          { name: "Ben", lists: [] },
+        ],
+        style: "clean",
+        rotation: true,
+        rotation_lists: "todo.chores",
+      },
+      { lists: { "todo.chores": { items: [task("c1", "Geschirr spülen")] } } },
+    );
+    expect(texts(".tile-due.rot")).toHaveLength(1);
+    expect(texts(".tile-due.rot")[0]).toMatch(/^nächste Woche: (Lina|Ben)$/);
+  });
+
+  it("names due-date groups and Eisenhower quadrants without emoji", async () => {
+    const emoji = /\p{Extended_Pictographic}/u;
+    const groups = await mount({ ...clean, group_by_due: true }, lists);
+    const heads = groups.texts(".grp-head > span:first-child");
+    expect(heads.length).toBeGreaterThan(0);
+    for (const h of heads) expect(h).not.toMatch(emoji);
+    const matrix = await mount({ ...clean, eisenhower: true }, lists);
+    const quads = matrix.texts(".quad-head > span:first-child");
+    expect(quads).toHaveLength(4);
+    for (const q of quads) expect(q).not.toMatch(emoji);
+    const classic = await mount({ persons, eisenhower: true }, lists);
+    expect(classic.texts(".quad-head > span:first-child")[0]).toMatch(emoji);
+  });
+
+  it("leaves the classic card as it was", async () => {
+    const { root, texts, all } = await mount({ persons, goal: 100, show_leaderboard: true }, lists);
+    expect(all(".seg")).toHaveLength(0);
+    expect(root.querySelector(".sub")?.textContent).toBe("Familien-Aufgaben");
+    expect(texts(".pstatus")[0]).toBe("2 offen · ⭐ 10");
+    expect(texts(".lb-rank")).toEqual(["🥇", "🥈"]);
+    expect(texts(".lb-title")[0]).toBe("🏆 Rangliste");
   });
 });
